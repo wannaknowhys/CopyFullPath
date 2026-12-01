@@ -1,6 +1,9 @@
 #include "common.h"
 #include "crt_mini.h"
 
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 #include <objbase.h>
 #include <shellapi.h>
 
