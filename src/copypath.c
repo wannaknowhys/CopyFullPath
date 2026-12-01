@@ -1,9 +1,6 @@
 #include "common.h"
 #include "crt_mini.h"
 
-#ifdef _MSC_VER
-#include <intrin.h>
-#endif
 #include <objbase.h>
 #include <shellapi.h>
 
@@ -135,15 +132,15 @@ static HRESULT STDMETHODCALLTYPE DropTarget_QueryInterface(IDropTarget *This, RE
 
 static ULONG STDMETHODCALLTYPE DropTarget_AddRef(IDropTarget *This) {
     CopyDropTarget *self = (CopyDropTarget *)This;
-    return (ULONG)InterlockedIncrement(&self->ref_count);
+    return (ULONG)(++self->ref_count);
 }
 
 static ULONG STDMETHODCALLTYPE DropTarget_Release(IDropTarget *This) {
     CopyDropTarget *self = (CopyDropTarget *)This;
-    ULONG ref = (ULONG)InterlockedDecrement(&self->ref_count);
+    ULONG ref = (ULONG)(--self->ref_count);
     if (ref == 0) {
         heap_free(self);
-        if (InterlockedDecrement(&g_server_locks) <= 0 && g_main_tid != 0) {
+        if (--g_server_locks <= 0 && g_main_tid != 0) {
             PostThreadMessageW(g_main_tid, WM_QUIT, 0, 0);
         }
     }
@@ -284,7 +281,7 @@ static HRESULT STDMETHODCALLTYPE Factory_CreateInstance(
 
     obj->iface.lpVtbl = &g_drop_target_vtbl;
     obj->ref_count = 1;
-    InterlockedIncrement(&g_server_locks);
+    g_server_locks++;
 
     HRESULT hr = obj->iface.lpVtbl->QueryInterface(&obj->iface, riid, ppv);
     obj->iface.lpVtbl->Release(&obj->iface);
@@ -294,8 +291,8 @@ static HRESULT STDMETHODCALLTYPE Factory_CreateInstance(
 static HRESULT STDMETHODCALLTYPE Factory_LockServer(IClassFactory *This, BOOL fLock) {
     (void)This;
     if (fLock) {
-        InterlockedIncrement(&g_server_locks);
-    } else if (InterlockedDecrement(&g_server_locks) <= 0 && g_main_tid != 0) {
+        g_server_locks++;
+    } else if (--g_server_locks <= 0 && g_main_tid != 0) {
         PostThreadMessageW(g_main_tid, WM_QUIT, 0, 0);
     }
     return S_OK;
